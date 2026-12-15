@@ -1,0 +1,57 @@
+name: Build phishing list
+
+on:
+  schedule:
+    # Every day at 03:17 UTC (off the hour: GitHub delays jobs at :00).
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - build_phishing_list.py
+      - .github/workflows/build-list.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-list
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # Optional. Without it PhishTank is tried without a key and skipped
+      # when it refuses.
+      PHISHTANK_APP_KEY: ${{ secrets.PHISHTANK_APP_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the list
+        run: python3 build_phishing_list.py --out phishing-hosts-v1.bin | tee build.log
+      - name: Publish as the "list" release
+        run: |
+          gh release view list >/dev/null 2>&1 || gh release create list \
+            --title "Phishing host list" \
+            --notes "Rebuilt every day. Pocket Shield downloads phishing-hosts-v1.bin from here. See README.md for sources and licenses."
+          gh release upload list phishing-hosts-v1.bin --clobber
+      - name: Record the build
+        # A daily commit also keeps GitHub from pausing the schedule, which
+        # it does after 60 days without activity in the repository.
+        run: |
+          {
+            echo "# Last build"
+            echo
+            echo "- Date (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "- $(cat build.log)"
+          } > STATUS.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add STATUS.md
+          git commit -m "Daily build" || exit 0
+          git push
