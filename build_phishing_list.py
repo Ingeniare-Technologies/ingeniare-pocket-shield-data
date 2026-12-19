@@ -54,7 +54,7 @@ PHISHING_DATABASE_URL = (
     "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/"
     "master/phishing-domains-ACTIVE.txt"
 )
-PHISHTANK_URL = "http://data.phishtank.com/data/{key}online-valid.csv.gz"
+PHISHTANK_URL = "https://data.phishtank.com/data/{key}online-valid.csv.gz"
 USER_AGENT = "phishtank/pocket-shield-list-builder"
 
 MAGIC = b"PSPL"
