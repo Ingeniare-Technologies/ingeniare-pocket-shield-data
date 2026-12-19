@@ -47,14 +47,14 @@ its complaints are about impersonation, prizes or fake technical support,
 and as "spam" otherwise. Numbers drop out by themselves when the
 complaints stop.
 
-The list also includes numbers that Pocket Shield users chose to report
-anonymously from the app. Such a number is only listed when several
-independent installations, on different networks, marked it as fraud or
-unwanted sales, and it is dropped when other users mark it as trusted.
+Numbers that Pocket Shield users report from the app are **not** in this
+repository: they are personal data of third parties, so the app downloads
+them only from Ingeniare's own server, and they are never published here.
 
-To report a number that should not be listed, open an issue here or write
-to the contact address on the app's Google Play page. Removals are recorded
-in [`call_number_overrides.txt`](call_number_overrides.txt).
+To report a number that should not be listed, write to the contact address
+on the app's Google Play page (subject "Remove number"); see section 8 of the
+app's privacy policy. Removals of FTC numbers are recorded in
+[`call_number_overrides.txt`](call_number_overrides.txt).
 
 ## Sources and licenses
 
@@ -62,7 +62,6 @@ in [`call_number_overrides.txt`](call_number_overrides.txt).
 | --- | --- |
 | [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database), active domains | MIT License, see [`licenses/Phishing.Database-LICENSE.txt`](licenses/Phishing.Database-LICENSE.txt) |
 | [PhishTank](https://phishtank.org/), verified online phish (when reachable) | Free, commercial use allowed per the [PhishTank FAQ](https://phishtank.org/faq.php) |
-| Anonymous reports from Pocket Shield users | Collected by Ingeniare Technologies with the users' consent |
 | [FTC Do Not Call reported calls data](https://www.ftc.gov/policy-notices/open-government/data-sets/do-not-call-data) | Work of the US Government, public domain. The FTC does not endorse this project. |
 
 Thanks to the maintainers and contributors of these projects.
