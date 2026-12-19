@@ -2,7 +2,7 @@
 """Builds the compact list of phone numbers reported for fraud or unwanted
 calls that Pocket Shield's call filter checks on the phone.
 
-Source:
+Sources:
   * US Federal Trade Commission, Do Not Call reported calls data. One CSV
     per weekday with the numbers consumers complained about. It is a work
     of the US government (public domain). The FTC does not verify the
@@ -11,7 +11,16 @@ Source:
     listed numbers: it never blocks them.
     https://www.ftc.gov/policy-notices/open-government/data-sets/do-not-call-data
 
-A number is listed when, in the last DAYS days, it has at least MIN_REPORTS
+  * Pocket Shield users who chose to share the labels they give to numbers.
+    The report server only hands over numbers that several independent
+    installations, on different networks, labelled as fraud or sales. Read
+    from COMMUNITY_EXPORT_URL with the password COMMUNITY_EXPORT_TOKEN; when
+    either is missing or the server does not answer, this source is skipped.
+  * call_number_overrides.txt, next to this script: manual corrections, one
+    "<remove|fraud|spam> <+number>" per line. "remove" keeps a number out of
+    the list whatever the other sources say.
+
+An FTC number is listed when, in the last DAYS days, it has at least MIN_REPORTS
 complaints from at least MIN_AREAS different consumer area codes. It is
 "fraud" when at least half of its complaints are about impersonation,
 prizes or fake technical support, and "spam" otherwise.
@@ -47,6 +56,7 @@ import argparse
 import csv
 import datetime
 import io
+import os
 import re
 import struct
 import sys
@@ -73,8 +83,11 @@ FRAUD_SUBJECTS = ("pretending", "lotteries", "technical support")
 NANP = re.compile(r"^[2-9]\d{2}[2-9]\d{6}$")
 
 
-def fetch(url: str) -> bytes | None:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+def fetch(url: str, token: str | None = None) -> bytes | None:
+    headers = {"User-Agent": USER_AGENT}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    request = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
             return response.read()
@@ -138,6 +151,59 @@ def download_ftc(today: datetime.date) -> tuple[list[tuple[str, str, str]], int]
     return complaints, files
 
 
+E164 = re.compile(r"\+[1-9]\d{6,14}")
+
+
+def parse_labelled(text: str, allowed: dict[str, int | None]) -> dict[str, int | None]:
+    """Lines of "<word> <+number>"; "#" starts a comment. Bad lines raise."""
+    out: dict[str, int | None] = {}
+    for line in text.splitlines():
+        line = line.split("#")[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        if len(parts) != 2 or parts[0] not in allowed or not E164.fullmatch(parts[1]):
+            raise ValueError(f"bad line: {line[:40]}")
+        out[parts[1]] = allowed[parts[0]]
+    return out
+
+
+def download_community(url: str, token: str) -> dict[str, int]:
+    """Numbers agreed on by Pocket Shield users, or {} when unavailable."""
+    if not url or not token:
+        return {}
+    if not url.startswith("https://"):
+        print("warning: COMMUNITY_EXPORT_URL must be https; skipped", file=sys.stderr)
+        return {}
+    try:
+        data = fetch(url, token) or b""
+        return parse_labelled(data.decode("utf-8"), {"fraud": FRAUD, "spam": SPAM})
+    except Exception as error:  # noqa: BLE001 - the list is built without it
+        print(f"warning: community reports skipped: {type(error).__name__}", file=sys.stderr)
+        return {}
+
+
+def merge(ftc: dict[str, int], community: dict[str, int],
+          overrides: dict[str, int | None]) -> dict[str, int]:
+    """One category per number: fraud wins over spam, overrides win over all."""
+    numbers = dict(ftc)
+    for number, category in community.items():
+        numbers[number] = min(category, numbers.get(number, category))
+    for number, category in overrides.items():
+        if category is None:
+            numbers.pop(number, None)
+        else:
+            numbers[number] = category
+    return numbers
+
+
+def read_overrides(path: str) -> dict[str, int | None]:
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as handle:
+        return parse_labelled(handle.read(), {"remove": None, "fraud": FRAUD, "spam": SPAM})
+
+
 def varint(value: int) -> bytes:
     out = bytearray()
     while True:
@@ -194,8 +260,19 @@ def main() -> None:
         complaints, files = download_ftc(today)
         if files < MIN_FILES:
             raise SystemExit(f"only {files} FTC daily files could be read; not building")
-        numbers = classify(complaints)
-        note = f"FTC Do Not Call, {len(complaints)} complaints in {files} daily files"
+        ftc = classify(complaints)
+        community = download_community(
+            os.environ.get("COMMUNITY_EXPORT_URL", "").strip(),
+            os.environ.get("COMMUNITY_EXPORT_TOKEN", "").strip(),
+        )
+        overrides = read_overrides(
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), "call_number_overrides.txt")
+        )
+        numbers = merge(ftc, community, overrides)
+        note = (
+            f"FTC Do Not Call: {len(ftc)} numbers from {len(complaints)} complaints in "
+            f"{files} daily files; community: {len(community)}; overrides: {len(overrides)}"
+        )
 
     data = encode(numbers, built_at)
     with open(args.out, "wb") as handle:

@@ -1,0 +1,5 @@
+# Manual corrections to the call number list, applied after every source.
+# One per line:
+#   remove +34600111222    never list this number
+#   fraud  +34600111222    always list it as fraud
+#   spam   +34600111222    always list it as unwanted calls
