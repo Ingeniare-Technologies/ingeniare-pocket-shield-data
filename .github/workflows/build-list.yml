@@ -1,4 +1,4 @@
-name: Build phishing list
+name: Build lists
 
 on:
   schedule:
@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - build_phishing_list.py
+      - build_call_number_list.py
       - .github/workflows/build-list.yml
 
 permissions:
@@ -37,9 +38,20 @@ jobs:
       - name: Publish as the "list" release
         run: |
           gh release view list >/dev/null 2>&1 || gh release create list \
-            --title "Phishing host list" \
-            --notes "Rebuilt every day. Pocket Shield downloads phishing-hosts-v1.bin from here. See README.md for sources and licenses."
+            --title "Pocket Shield lists" \
+            --notes "Rebuilt every day. Pocket Shield downloads phishing-hosts-v1.bin and call-numbers-v1.bin from here. See README.md for sources and licenses."
           gh release upload list phishing-hosts-v1.bin --clobber
+      - name: Build the call number list
+        id: calls
+        # A failure here (source down or changed) must not stop the phishing
+        # list: the last good call list simply stays published.
+        continue-on-error: true
+        # "shell: bash" turns on pipefail, so a failed build is not hidden by tee.
+        shell: bash
+        run: python3 build_call_number_list.py --out call-numbers-v1.bin | tee calls.log
+      - name: Publish the call number list
+        if: steps.calls.outcome == 'success'
+        run: gh release upload list call-numbers-v1.bin --clobber
       - name: Record the build
         # A daily commit also keeps GitHub from pausing the schedule, which
         # it does after 60 days without activity in the repository.
@@ -49,6 +61,11 @@ jobs:
             echo
             echo "- Date (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo "- $(cat build.log)"
+            if [ "${{ steps.calls.outcome }}" = "success" ]; then
+              echo "- $(cat calls.log)"
+            else
+              echo "- Call numbers: build failed, the previous list stays published"
+            fi
           } > STATUS.md
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
