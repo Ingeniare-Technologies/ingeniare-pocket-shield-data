@@ -29,10 +29,6 @@ jobs:
       # Optional. Without it PhishTank is tried without a key and skipped
       # when it refuses.
       PHISHTANK_APP_KEY: ${{ secrets.PHISHTANK_APP_KEY }}
-      # Optional. Numbers that Pocket Shield users agreed on, from the report
-      # server. Without them the call list is built from the FTC data alone.
-      COMMUNITY_EXPORT_URL: ${{ secrets.COMMUNITY_EXPORT_URL }}
-      COMMUNITY_EXPORT_TOKEN: ${{ secrets.COMMUNITY_EXPORT_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

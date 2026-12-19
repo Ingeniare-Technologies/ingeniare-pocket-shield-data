@@ -11,14 +11,15 @@ Sources:
     listed numbers: it never blocks them.
     https://www.ftc.gov/policy-notices/open-government/data-sets/do-not-call-data
 
-  * Pocket Shield users who chose to share the labels they give to numbers.
-    The report server only hands over numbers that several independent
-    installations, on different networks, labelled as fraud or sales. Read
-    from COMMUNITY_EXPORT_URL with the password COMMUNITY_EXPORT_TOKEN; when
-    either is missing or the server does not answer, this source is skipped.
+  Numbers reported by Pocket Shield users are NOT added here: under the
+    GDPR they are personal data of third parties, so they are only served by
+    the report server (server/, GET /v1/list) to the app, never published in
+    a repository where they would stay in the history after a removal.
   * call_number_overrides.txt, next to this script: manual corrections, one
     "<remove|fraud|spam> <+number>" per line. "remove" keeps a number out of
-    the list whatever the other sources say.
+    the list whatever the other sources say. This file is public: never add
+    a number that is not already public (use the report server's admin
+    command for numbers of Pocket Shield users).
 
 An FTC number is listed when, in the last DAYS days, it has at least MIN_REPORTS
 complaints from at least MIN_AREAS different consumer area codes. It is
@@ -168,27 +169,9 @@ def parse_labelled(text: str, allowed: dict[str, int | None]) -> dict[str, int |
     return out
 
 
-def download_community(url: str, token: str) -> dict[str, int]:
-    """Numbers agreed on by Pocket Shield users, or {} when unavailable."""
-    if not url or not token:
-        return {}
-    if not url.startswith("https://"):
-        print("warning: COMMUNITY_EXPORT_URL must be https; skipped", file=sys.stderr)
-        return {}
-    try:
-        data = fetch(url, token) or b""
-        return parse_labelled(data.decode("utf-8"), {"fraud": FRAUD, "spam": SPAM})
-    except Exception as error:  # noqa: BLE001 - the list is built without it
-        print(f"warning: community reports skipped: {type(error).__name__}", file=sys.stderr)
-        return {}
-
-
-def merge(ftc: dict[str, int], community: dict[str, int],
-          overrides: dict[str, int | None]) -> dict[str, int]:
-    """One category per number: fraud wins over spam, overrides win over all."""
+def merge(ftc: dict[str, int], overrides: dict[str, int | None]) -> dict[str, int]:
+    """Overrides win over the FTC data."""
     numbers = dict(ftc)
-    for number, category in community.items():
-        numbers[number] = min(category, numbers.get(number, category))
     for number, category in overrides.items():
         if category is None:
             numbers.pop(number, None)
@@ -261,17 +244,13 @@ def main() -> None:
         if files < MIN_FILES:
             raise SystemExit(f"only {files} FTC daily files could be read; not building")
         ftc = classify(complaints)
-        community = download_community(
-            os.environ.get("COMMUNITY_EXPORT_URL", "").strip(),
-            os.environ.get("COMMUNITY_EXPORT_TOKEN", "").strip(),
-        )
         overrides = read_overrides(
             os.path.join(os.path.dirname(os.path.abspath(__file__)), "call_number_overrides.txt")
         )
-        numbers = merge(ftc, community, overrides)
+        numbers = merge(ftc, overrides)
         note = (
             f"FTC Do Not Call: {len(ftc)} numbers from {len(complaints)} complaints in "
-            f"{files} daily files; community: {len(community)}; overrides: {len(overrides)}"
+            f"{files} daily files; overrides: {len(overrides)}"
         )
 
     data = encode(numbers, built_at)

@@ -1,4 +1,7 @@
 # Manual corrections to the call number list, applied after every source.
+# This file is PUBLIC: only add numbers that are already public (FTC data).
+# Numbers reported by Pocket Shield users are not in this repository; they
+# are removed on the report server (python -m app.admin remove +34...).
 # One per line:
 #   remove +34600111222    never list this number
 #   fraud  +34600111222    always list it as fraud
