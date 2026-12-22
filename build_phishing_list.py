@@ -92,7 +92,7 @@ airbnb.es uber.com netflix.com disneyplus.com hbo.com primevideo.com
 paypal.com paypal.es paypal.me stripe.com wise.com revolut.com
 cloudflare.com akamai.com fastly.net archive.org ipfs.io
 bit.ly tinyurl.com t.ly cutt.ly is.gd ow.ly rebrand.ly shorturl.at rb.gy
-tiny.cc v.gd acortar.link goo.su
+tiny.cc v.gd acortar.link goo.su qrco.de
 correos.es correos.com dgt.es dgt.gob.es agenciatributaria.gob.es
 agenciatributaria.es hacienda.gob.es seg-social.es seg-social.gob.es
 seur.com mrw.es gls-spain.es gls-group.eu gls-group.com dhl.com dhl.es
@@ -106,6 +106,12 @@ mercadolibre.com.co mercadolibre.cl mercadopago.com mercadopago.com.mx
 mercadopago.com.ar mercadopago.com.br bancolombia.com banamex.com
 sat.gob.mx afip.gob.ar nubank.com.br nu.com.mx nu.com.co itau.com.br
 bradesco.com.br caixa.gov.br correios.com.br gov.br gob.es gob.mx
+correosexpress.com correosexpress.pt nacex.es nacex.com fedex.com ups.com
+usps.com santander.co.uk santanderconsumer.es lacaixa.es ing.es ing.com
+ingdirect.es bankinter.com bankinter.es abanca.com kutxabank.es ibercaja.es
+revolut.com paypalobjects.com endesaclientes.com endesax.com movistarplus.es
+amazon.fr amazon.it amazon.nl amazon.pt mercadona.es mercadona.com
+wallapop.com vinted.es vinted.com vinted.pt microsoft365.com windows.com
 """.split())
 
 # Hosting platforms where every customer gets a subdomain: the subdomain is
@@ -120,7 +126,7 @@ cloudfront.net herokuapp.com onrender.com fly.dev surge.sh myshopify.com
 wpengine.com wpenginepowered.com framer.app framer.website carrd.co
 webcindario.com sites.google.com backblazeb2.com digitaloceanspaces.com
 translate.goog ngrok.io ngrok-free.app trycloudflare.com zapto.org
-hopto.org sytes.net no-ip.org
+hopto.org sytes.net no-ip.org s3.amazonaws.com storage.googleapis.com
 """.split())
 
 _PUBLIC_SECOND_LEVEL = frozenset(
