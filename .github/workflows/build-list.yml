@@ -35,6 +35,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build the list
+        # "shell: bash" turns on pipefail, so a failed build stops here
+        # instead of at the upload of a file that does not exist.
+        shell: bash
         run: python3 build_phishing_list.py --out phishing-hosts-v1.bin | tee build.log
       - name: Publish as the "list" release
         run: |

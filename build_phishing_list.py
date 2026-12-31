@@ -50,10 +50,9 @@ import time
 import urllib.request
 from urllib.parse import urlsplit
 
-PHISHING_DATABASE_URL = (
-    "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/"
-    "master/phishing-domains-ACTIVE.txt"
-)
+# Phishing.Database took its lists out of the GitHub repository in December
+# 2026 and serves them from its own site, at most 6 requests a minute.
+PHISHING_DATABASE_URL = "https://phish.co.za/latest/phishing-domains-ACTIVE.txt"
 PHISHTANK_URL = "https://data.phishtank.com/data/{key}online-valid.csv.gz"
 USER_AGENT = "phishtank/pocket-shield-list-builder"
 
@@ -71,6 +70,8 @@ MAX_HOSTS = 1_500_000
 # services where one host name serves millions of pages, link shorteners and
 # the official domains of the brands in lib/services/scam/brand_domains.dart.
 # A phishing page hosted there cannot be told apart by host name.
+# The app has its own copy of the shared services (sharedLinkDomains in
+# brand_domains.dart) for phones that still hold an older list.
 NEVER_LIST = frozenset("""
 google.com google.es google.com.br google.com.mx goo.gl forms.gle g.co
 youtube.com youtu.be gmail.com googlemail.com googleusercontent.com
@@ -112,6 +113,11 @@ ingdirect.es bankinter.com bankinter.es abanca.com kutxabank.es ibercaja.es
 revolut.com paypalobjects.com endesaclientes.com endesax.com movistarplus.es
 amazon.fr amazon.it amazon.nl amazon.pt mercadona.es mercadona.com
 wallapop.com vinted.es vinted.com vinted.pt microsoft365.com windows.com
+share.google search.app g.page page.link app.link onelink.me a.co aka.ms
+pin.it redd.it spoti.fi apple.co ebay.us lnk.to dub.sh s.id u.to surl.li
+bit.do tiny.one urlz.fr zpr.io vo.la 2cm.es cutt.us shorturl.asia x.gd
+buff.ly l.ead.me qr.link tr.ee flow.page beacons.ai bio.link taplink.cc
+campsite.bio msha.ke mandrillapp.com linkprotect.cudasvc.com
 """.split())
 
 # Hosting platforms where every customer gets a subdomain: the subdomain is
@@ -129,6 +135,10 @@ translate.goog ngrok.io ngrok-free.app trycloudflare.com zapto.org
 hopto.org sytes.net no-ip.org s3.amazonaws.com storage.googleapis.com
 """.split())
 
+# Top-level domains run by one company, which owns every site under them:
+# "share.google" is Google's link shortener.
+SINGLE_OWNER_TLDS = frozenset({"google"})
+
 _PUBLIC_SECOND_LEVEL = frozenset(
     "com co gob gov org net edu ac or ne go my biz web".split()
 )
@@ -143,6 +153,8 @@ def normalize_host(raw: str) -> str | None:
     if not host or len(host) > 253 or not _HOST_RE.match(host):
         return None  # also drops IP addresses: the app flags those by rule
     labels = host.split(".")
+    if labels[-1] in SINGLE_OWNER_TLDS:
+        return None
     if len(labels) == 2 and labels[0] in _PUBLIC_SECOND_LEVEL and len(labels[1]) == 2:
         return None  # "com.br": a public suffix, not a site
     if host in PLATFORM_ROOTS:
@@ -227,9 +239,17 @@ def decode(data: bytes) -> tuple[list[int], int]:
 
 
 def fetch(url: str, timeout: int = 180) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    """Downloads `url`. Text lists are asked for compressed, as their
+    source requests; the result is always the plain file."""
+    headers = {"User-Agent": USER_AGENT}
+    if not url.endswith(".gz"):
+        headers["Accept-Encoding"] = "gzip"
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read()
+        body = response.read()
+        if response.headers.get("Content-Encoding", "").lower() == "gzip":
+            body = gzip.decompress(body)
+        return body
 
 
 def phishing_database_hosts() -> list[str]:
